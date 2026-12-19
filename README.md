@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Check your AI tools' MCP configs before they leak a key.</strong><br>
-  A free, offline scanner for the Model Context Protocol (MCP) config files used by AI desktop apps, coding assistants and editors. It finds hardcoded secrets, auto-updating packages, plain-HTTP servers and risky Docker flags, and tells you how to fix each one.
+  A free scanner for the Model Context Protocol (MCP) config files used by AI desktop apps, coding assistants and editors. It finds hardcoded secrets, auto-updating packages, plain-HTTP servers and risky Docker flags, and tells you how to fix each one. It reads your config files locally and never connects to your servers or sends data anywhere.
 </p>
 
 <p align="center">
