@@ -38,7 +38,13 @@ MCP servers are how AI assistants get real powers: reading your files, opening p
 - 🐳 a Docker container with **`--privileged` or the Docker socket**, which is the same as handing over your machine
 - 📂 a file server pointed at **`/` or your whole home folder** when it only needed one project
 
-Nobody reviews these files the way they review code. **mcp-config-audit** does it in a second, never starts a server, and never sends anything anywhere.
+## Privacy by design
+
+**100% Local Scanning • Zero Network Calls • Open Source**
+
+The scanner reads MCP configuration files directly from disk. It never contacts your AI assistants or MCP servers, runs commands from the files, or uploads your data. It uses only Python’s standard library.
+
+For example, it can flag a hardcoded API key or a plain HTTP URL just by reading the text. It never tests the key or opens the URL.
 
 ## Quick start
 
