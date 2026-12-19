@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://goutham-valugula.github.io/mcp-config-audit/sitemap.xml

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+  <title id="title">mcp-config-audit by Gautix</title>
+  <desc id="desc">Find leaked keys and risky settings in AI assistant MCP server configs before they cause trouble.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a1030"/>
+      <stop offset="0.55" stop-color="#3b1d5e"/>
+      <stop offset="1" stop-color="#8a2f5c"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffbd69"/>
+      <stop offset="0.48" stop-color="#ff748d"/>
+      <stop offset="1" stop-color="#bca2ff"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#0b0618" flood-opacity=".35"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="340" rx="30" fill="url(#bg)"/>
+  <circle cx="1110" cy="28" r="150" fill="#ff748d" opacity=".10"/>
+  <circle cx="1050" cy="330" r="170" fill="#ffbd69" opacity=".09"/>
+  <path d="M0 280C200 200 300 390 530 280S850 190 1200 286V340H0Z" fill="#fff" opacity=".045"/>
+
+  <g transform="translate(66 62)">
+    <rect width="78" height="78" rx="24" fill="url(#shine)"/>
+    <path d="M39 16l20 8v14c0 13-8 22-20 27-12-5-20-14-20-27V24z" fill="none" stroke="#21183d" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M30 40l7 7 13-14" fill="none" stroke="#21183d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="66" y="194" fill="#fff" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="58" font-weight="760" letter-spacing="-2">mcp-config-audit</text>
+  <text x="70" y="239" fill="#ecd9ef" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="24" font-weight="450">Check your AI tools' MCP configs before they leak a key.</text>
+  <g transform="translate(70 274)" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" letter-spacing=".5">
+    <rect width="136" height="32" rx="16" fill="#fff" opacity=".13"/><text x="18" y="21" fill="#fff">LEAKED KEYS</text>
+    <rect x="148" width="186" height="32" rx="16" fill="#fff" opacity=".13"/><text x="166" y="21" fill="#fff">UNPINNED PACKAGES</text>
+    <rect x="346" width="124" height="32" rx="16" fill="#fff" opacity=".13"/><text x="364" y="21" fill="#fff">RISKY DOCKER</text>
+  </g>
+
+  <g transform="translate(790 60) rotate(-4)" filter="url(#shadow)">
+    <rect width="320" height="220" rx="22" fill="#1b1530"/>
+    <circle cx="26" cy="24" r="6" fill="#ff748d"/><circle cx="46" cy="24" r="6" fill="#ffbd69"/><circle cx="66" cy="24" r="6" fill="#61d6c2"/>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
+      <text x="22" y="62" fill="#bca2ff">"github": {</text>
+      <text x="38" y="86" fill="#e8e3f5">"command": "npx",</text>
+      <text x="38" y="110" fill="#e8e3f5">"env": { "TOKEN":</text>
+      <rect x="50" y="119" width="178" height="22" rx="6" fill="#ff748d" opacity=".25"/>
+      <text x="58" y="134" fill="#ffb3c0">"ghp_…(40 chars)" }</text>
+    </g>
+    <rect x="22" y="160" width="276" height="40" rx="12" fill="#ff748d"/>
+    <text x="40" y="186" fill="#21183d" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="800">HIGH  hardcoded secret found</text>
+  </g>
+</svg>

@@ -1,71 +1,112 @@
-# mcp-config-audit
+# mcp-config-audit: security checker for MCP server configs
 
-Check your AI assistant's MCP server configs for leaked keys and risky settings before they bite you.
+<p align="center">
+  <img src="assets/banner.svg" alt="mcp-config-audit: find leaked API keys, unpinned packages and risky settings in AI assistant MCP server configs" width="100%">
+</p>
 
-MCP servers give AI apps, coding assistants and editors real access to your files, accounts and systems. The config files that start them are easy to get wrong: API keys pasted in plain text, packages that silently update to whatever was published last night, servers reached over plain HTTP, Docker containers with full host access. This tool reads those configs and tells you what to fix.
+<p align="center">
+  <strong>Check your AI tools' MCP configs before they leak a key.</strong><br>
+  A free, offline scanner for the Model Context Protocol (MCP) config files used by AI desktop apps, coding assistants and editors. It finds hardcoded secrets, auto-updating packages, plain-HTTP servers and risky Docker flags, and tells you how to fix each one.
+</p>
+
+<p align="center">
+  <a href="https://github.com/goutham-valugula/mcp-config-audit/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/goutham-valugula/mcp-config-audit/test.yml?branch=main&style=for-the-badge&label=tests"></a>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-bca2ff?style=for-the-badge">
+  <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-zero-61d6c2?style=for-the-badge">
+  <img alt="SARIF output" src="https://img.shields.io/badge/output-SARIF-ff748d?style=for-the-badge">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-ffbd69?style=for-the-badge"></a>
+  <a href="https://github.com/goutham-valugula/mcp-config-audit/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/goutham-valugula/mcp-config-audit?style=for-the-badge&color=7b61ff"></a>
+</p>
+
+<p align="center">
+  <a href="https://goutham-valugula.github.io/mcp-config-audit/"><strong>Website</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-it-finds">What it finds</a> ·
+  <a href="#use-it-in-ci">Use it in CI</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+
+---
+
+## Why this exists
+
+MCP servers are how AI assistants get real powers: reading your files, opening pull requests, querying databases, posting to Slack. Setting one up usually means copying a JSON snippet from a README into a config file. That snippet is easy to get wrong:
+
+- 🔑 an **API key pasted in plain text**, sitting in a file other programs can read, or committed to git
+- 📦 `npx -y some-server` that **runs whatever version was published last night**, every time your editor starts
+- 🌐 a remote server over **plain `http://`**, so your assistant's requests and tokens travel unencrypted
+- 🐳 a Docker container with **`--privileged` or the Docker socket**, which is the same as handing over your machine
+- 📂 a file server pointed at **`/` or your whole home folder** when it only needed one project
+
+Nobody reviews these files the way they review code. **mcp-config-audit** does it in a second, never starts a server, and never sends anything anywhere.
+
+## Quick start
 
 ```bash
 curl -O https://raw.githubusercontent.com/goutham-valugula/mcp-config-audit/main/mcp_config_audit.py
+
 python3 mcp_config_audit.py            # checks the usual config locations on this machine
 python3 mcp_config_audit.py --scan .   # checks every MCP config inside a project or repo
 ```
 
-One Python file, standard library only. It **never starts a server, never sends anything anywhere,** and masks every secret it reports.
+One Python file, standard library only. Secrets are **masked** in every report.
 
-## What it finds
-
-| Rule | Severity | Example |
-|---|---|---|
-| `hardcoded-secret` | high | `"GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_..."` in `env` or `headers` |
-| `secret-in-args` / `secret-in-url` | high | A key passed as a command-line argument or `?api_key=` in a URL |
-| `plain-http` | high | Remote server at `http://` on anything other than localhost |
-| `runs-as-root` | high | `"command": "sudo"` |
-| `download-and-run` | high | `curl ... \| sh` in the launch command |
-| `docker-privileged`, `docker-socket`, `docker-root-mount` | high | `--privileged`, mounting `/var/run/docker.sock` or `/` |
-| `unpinned-package` | medium | `npx -y some-server` or `@latest`, `uvx some-server` without `==version` |
-| `unpinned-image` | medium | `docker run ghcr.io/org/server` with no tag, or `:latest` |
-| `broad-filesystem` | medium | File access to `/`, `~` or the whole home folder |
-| `shell-wrapper` | medium | `bash -c "..."` instead of calling the server directly |
-| `docker-host-network` | medium | `--network host` |
-| `file-permissions` | medium | A config holding a secret is readable by other users |
-| `remote-server` | info | Reminder of which third parties see your assistant's requests |
-
-Secrets are recognised two ways: by name (`TOKEN`, `API_KEY`, `SECRET`, `PASSWORD`, ...) with a literal value, and by shape (GitHub, GitLab, Slack, AWS, Google, Stripe and AI provider keys, private keys, bearer tokens, passwords inside URLs). References such as `${GITHUB_TOKEN}`, `${env:API_KEY}`, `${input:token}` and placeholders like `<your-token>` are not flagged.
-
-## Example
+## What you get
 
 ```text
 $ python3 mcp_config_audit.py examples/risky-config.json
 
 4 server(s) in 1 file(s). Findings: 2 high, 3 medium, 0 low, 1 info
 
-| Severity | Server     | Finding                                                         |
-|----------|------------|-----------------------------------------------------------------|
+| Severity | Server     | Finding                                                                 |
+|----------|------------|-------------------------------------------------------------------------|
 | high     | github     | env.GITHUB_PERSONAL_ACCESS_TOKEN holds a literal GitHub token (ghp_…(40 chars)) |
-| high     | team-tools | Remote server over plain HTTP (tools.internal.example)          |
-| medium   | fetch      | uvx runs 'mcp-server-fetch' without a fixed version             |
-| medium   | github     | npx runs '@modelcontextprotocol/server-github' without a fixed version |
-| medium   | github     | Config file holding a secret is readable by other users         |
-| info     | team-tools | Remote server at tools.internal.example                         |
+| high     | team-tools | Remote server over plain HTTP (tools.internal.example)                  |
+| medium   | fetch      | uvx runs 'mcp-server-fetch' without a fixed version                     |
+| medium   | github     | npx runs '@modelcontextprotocol/server-github' without a fixed version  |
+| medium   | github     | Config file holding a secret is readable by other users                 |
+| info     | team-tools | Remote server at tools.internal.example                                 |
 ```
 
-Each finding also carries a one-line fix.
+Every finding also carries a one-line fix, such as *"Pin an exact version, e.g. @modelcontextprotocol/server-github@1.2.3, and update deliberately"*.
+
+## What it finds
+
+| Rule | Severity | What it means |
+|---|---|---|
+| `hardcoded-secret` | 🔴 high | A real-looking key or password in `env` or `headers` |
+| `secret-in-args` · `secret-in-url` | 🔴 high | A key passed on the command line or as `?api_key=` in a URL |
+| `plain-http` | 🔴 high | A remote server at `http://` on anything other than localhost |
+| `runs-as-root` | 🔴 high | The server is started with `sudo` |
+| `download-and-run` | 🔴 high | The launch command downloads and runs a script (`curl … \| sh`) |
+| `docker-privileged` · `docker-socket` · `docker-root-mount` | 🔴 high | Container flags that give away the host |
+| `unpinned-package` | 🟠 medium | `npx`, `uvx` or `pipx` without an exact version, or `@latest` |
+| `unpinned-image` | 🟠 medium | A Docker image with no tag, or `:latest` |
+| `broad-filesystem` | 🟠 medium | File access to `/`, `~` or the whole home folder |
+| `shell-wrapper` | 🟠 medium | The server is launched through `bash -c "…"` |
+| `docker-host-network` | 🟠 medium | `--network host` |
+| `file-permissions` | 🟠 medium | A config holding a secret is readable by other users |
+| `remote-server` | 🔵 info | A reminder of which third parties see your assistant's requests |
+
+Secrets are recognised two ways: by **name** (`TOKEN`, `API_KEY`, `SECRET`, `PASSWORD` …) with a literal value, and by **shape** (GitHub, GitLab, Slack, AWS, Google, Stripe and AI provider keys, private keys, bearer tokens, passwords inside URLs). Safe references like `${GITHUB_TOKEN}`, `${env:API_KEY}`, `${input:token}` and placeholders like `<your-token>` are left alone.
 
 ## Config files it understands
 
-Pass any file or folder. With no arguments it looks in these common places (apps move them between versions, so `--scan` or an explicit path is the surest):
+Point it at any file or folder. With no arguments it looks in the usual places (apps move these between versions, so `--scan` or an explicit path is the surest):
 
-- Claude Desktop: `claude_desktop_config.json` (macOS, Windows and Linux locations)
-- Claude Code: `~/.claude.json` (user and per-project servers) and a project's `.mcp.json`
-- Cursor: `~/.cursor/mcp.json` and `.cursor/mcp.json`
-- VS Code: `.vscode/mcp.json` and the `mcp.servers` block of `settings.json` (comments allowed)
-- Windsurf: `~/.codeium/windsurf/mcp_config.json`
+| App | Files |
+|---|---|
+| Claude Desktop | `claude_desktop_config.json` on macOS, Windows and Linux |
+| Claude Code | `~/.claude.json` (user and per-project servers), a project's `.mcp.json` |
+| Cursor | `~/.cursor/mcp.json`, `.cursor/mcp.json` |
+| VS Code | `.vscode/mcp.json`, and the `mcp.servers` block of `settings.json` (comments allowed) |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 
 `--scan DIR` finds these file names under a folder and skips `.git`, `node_modules` and virtual environments.
 
 ## Use it in CI
 
-Teams increasingly commit `.mcp.json` and `.vscode/mcp.json` so everyone gets the same tools, which also means one pasted key reaches the whole repository. [examples/github-code-scanning.yml](examples/github-code-scanning.yml) scans each push, shows findings in GitHub's Security tab via SARIF, and fails the build on anything high.
+Teams increasingly commit `.mcp.json` and `.vscode/mcp.json` so everyone shares the same tools, which means one pasted key reaches the whole repository. [examples/github-code-scanning.yml](examples/github-code-scanning.yml) scans every push, shows findings in GitHub's **Security** tab using SARIF, and fails the build on anything high.
 
 ```
 --format markdown|json|sarif
@@ -73,13 +114,21 @@ Teams increasingly commit `.mcp.json` and `.vscode/mcp.json` so everyone gets th
 --scan DIR                         repeatable
 ```
 
-## What it doesn't do
+## FAQ
 
-- It doesn't judge whether a server's own code is safe. A pinned version of a malicious package is still malicious; pinning means it can't change without you noticing.
-- It doesn't connect to servers or read tool descriptions, so it can't spot prompt injection hidden in them.
-- Pattern matching can miss secrets with no recognisable name or shape. Treat a clean report as "nothing obvious", not "certified".
+**Does it run or connect to my MCP servers?**
+No. It only reads config files. Nothing is started, installed or sent anywhere.
 
-## Tests
+**Does a clean report mean I'm safe?**
+It means nothing obvious is wrong with *how* your servers are set up. It can't tell whether a server's own code is trustworthy, and it doesn't read tool descriptions for prompt injection. Pinning versions means a server can't change without you noticing, which is the point.
+
+**It flagged my key. What now?**
+Move the key into your system keychain or a secrets manager and reference it as an environment variable. If the file was ever shared, synced or committed, rotate the key too.
+
+**Can it miss secrets?**
+Yes. Pattern matching can't spot a secret with no recognisable name or shape, so treat it as a fast first check, not a certificate.
+
+## Run the tests
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -87,4 +136,8 @@ python3 -m unittest discover -s tests -v
 
 ## License
 
-MIT
+MIT. Free for personal and commercial use.
+
+---
+
+<p align="center">Built by <a href="https://github.com/goutham-valugula">Gautix</a> · If it caught something for you, a ⭐ helps others find it.</p>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mcp-config-audit: security checker for MCP server configs</title>
+<meta name="description" content="Free, open-source security scanner for Model Context Protocol (MCP) server configs used by AI desktop apps, coding assistants and editors. Finds hardcoded API keys, unpinned packages, plain-HTTP servers and risky Docker flags. Offline, one Python file.">
+<meta name="keywords" content="MCP security, Model Context Protocol, MCP config, AI agent security, secret scanning, mcp.json, claude_desktop_config.json, supply chain security, SARIF, open source">
+<meta name="author" content="Goutham Valugula">
+<link rel="canonical" href="https://goutham-valugula.github.io/mcp-config-audit/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="mcp-config-audit: security checker for MCP server configs">
+<meta property="og:description" content="Free, open-source security scanner for Model Context Protocol (MCP) server configs used by AI desktop apps, coding assistants and editors. Finds hardcoded API keys, unpinned packages, plain-HTTP servers and risky Docker flags. Offline, one Python file.">
+<meta property="og:url" content="https://goutham-valugula.github.io/mcp-config-audit/">
+<meta property="og:image" content="https://goutham-valugula.github.io/mcp-config-audit/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="mcp-config-audit: security checker for MCP server configs">
+<meta name="twitter:description" content="Free, open-source security scanner for Model Context Protocol (MCP) server configs used by AI desktop apps, coding assistants and editors. Finds hardcoded API keys, unpinned packages, plain-HTTP servers and risky Docker flags. Offline, one Python file.">
+<meta name="twitter:image" content="https://goutham-valugula.github.io/mcp-config-audit/og.png">
+<meta name="theme-color" content="#ff8fa3">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "mcp-config-audit", "description": "Free, open-source security scanner for Model Context Protocol (MCP) server configs used by AI desktop apps, coding assistants and editors. Finds hardcoded API keys, unpinned packages, plain-HTTP servers and risky Docker flags. Offline, one Python file.", "applicationCategory": "SecurityApplication", "operatingSystem": "Linux, macOS, Windows", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://opensource.org/licenses/MIT", "url": "https://goutham-valugula.github.io/mcp-config-audit/", "codeRepository": "https://github.com/goutham-valugula/mcp-config-audit", "author": {"@type": "Person", "name": "Goutham Valugula", "url": "https://github.com/goutham-valugula"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is open source under the MIT license."}}, {"@type": "Question", "name": "Which apps does it support?", "acceptedAnswer": {"@type": "Answer", "text": "Any MCP config in the common JSON shapes: Claude Desktop, Claude Code, Cursor, VS Code and Windsurf files, or any file or folder you point it at."}}, {"@type": "Question", "name": "Does it run or connect to my MCP servers?", "acceptedAnswer": {"@type": "Answer", "text": "No. It only reads the config files. Nothing is started and nothing leaves your machine."}}, {"@type": "Question", "name": "Does a clean report mean my servers are safe?", "acceptedAnswer": {"@type": "Answer", "text": "No. It checks how servers are configured, not whether their code is trustworthy. Pinning a version means it cannot change without you noticing."}}]}</script>
+<style>
+:root{--bg:#150d26;--accent:#ff8fa3;--accent2:#ffbd69;--text:#eef1fb;--muted:#b9c0d8;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+a{color:var(--accent)}main{max-width:980px;margin:0 auto;padding:32px 20px 60px}
+.hero img{width:100%;height:auto;border-radius:24px;display:block}
+h1{font-size:clamp(28px,4.5vw,44px);line-height:1.15;margin:32px 0 12px;letter-spacing:-.02em}
+.lead{font-size:19px;color:var(--muted);max-width:760px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 8px}
+.btn{display:inline-block;padding:12px 20px;border-radius:999px;font-weight:700;text-decoration:none}
+.btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#111}.btn.ghost{border:1px solid var(--line);color:var(--text)}
+pre{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;font-size:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+h2{margin-top:48px;font-size:26px;letter-spacing:-.01em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--muted)}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:10px 0}summary{cursor:pointer;font-weight:700}
+footer{margin-top:56px;color:var(--muted);font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<div class="hero"><img src="banner.svg" alt="mcp-config-audit: security checker for MCP server configs" width="1200" height="340"></div>
+<h1>Find leaked keys and risky settings in your AI tools&#x27; MCP configs</h1>
+<p class="lead">MCP servers give AI assistants real access to your files, accounts and systems. mcp-config-audit reads the configs that start them and tells you what to fix, before a pasted key or a surprise package update causes trouble.</p>
+<div class="cta"><a class="btn primary" href="https://github.com/goutham-valugula/mcp-config-audit">View on GitHub</a><a class="btn ghost" href="https://github.com/goutham-valugula/mcp-config-audit#quick-start">Quick start</a></div>
+<h2>Try it in 30 seconds</h2>
+<pre><code>curl -O https://raw.githubusercontent.com/goutham-valugula/mcp-config-audit/main/mcp_config_audit.py
+python3 mcp_config_audit.py            # usual config locations on this machine
+python3 mcp_config_audit.py --scan .   # every MCP config in a project</code></pre>
+<p>One Python file, no dependencies, no account. It never starts a server, never sends anything anywhere, and masks every secret it reports.</p>
+<h2>Why it matters</h2>
+<p>Setting up an MCP server usually means copying a JSON snippet from a README. That snippet often has an API key pasted straight in, runs whatever package version was published last night, or gives the server your whole disk.</p><p>Teams now commit .mcp.json and .vscode/mcp.json so everyone shares the same tools, so one pasted key can reach a whole repository. A quick check before you commit catches it.</p>
+<h2>What it checks</h2>
+<div class="grid">
+<div class="card"><h3>Hardcoded secrets</h3><p>GitHub, GitLab, Slack, AWS, Google, Stripe and AI provider keys, private keys and bearer tokens in env, headers, args or URLs.</p></div>
+<div class="card"><h3>Unpinned packages</h3><p>npx, uvx and Docker launches that silently pick up a new release.</p></div>
+<div class="card"><h3>Plain-HTTP servers</h3><p>Remote MCP servers reached without encryption.</p></div>
+<div class="card"><h3>Risky Docker flags</h3><p>--privileged, the Docker socket, the host root folder and host networking.</p></div>
+<div class="card"><h3>Too much access</h3><p>Servers given the whole disk or home folder, run as root, or launched through shell strings.</p></div>
+<div class="card"><h3>CI ready</h3><p>JSON and SARIF output, so findings show in GitHub&#x27;s Security tab and can fail a build.</p></div>
+</div>
+<h2>Example report</h2>
+<pre><code>4 server(s) in 1 file(s). Findings: 2 high, 3 medium, 0 low, 1 info
+
+| Severity | Server     | Finding                                               |
+|----------|------------|-------------------------------------------------------|
+| high     | github     | env.GITHUB_PERSONAL_ACCESS_TOKEN holds a literal GitHub token |
+| high     | team-tools | Remote server over plain HTTP                         |
+| medium   | fetch      | uvx runs &#x27;mcp-server-fetch&#x27; without a fixed version   |</code></pre>
+<h2>Questions</h2>
+<details><summary>Is it free?</summary><p>Yes. It is open source under the MIT license.</p></details>
+<details><summary>Which apps does it support?</summary><p>Any MCP config in the common JSON shapes: Claude Desktop, Claude Code, Cursor, VS Code and Windsurf files, or any file or folder you point it at.</p></details>
+<details><summary>Does it run or connect to my MCP servers?</summary><p>No. It only reads the config files. Nothing is started and nothing leaves your machine.</p></details>
+<details><summary>Does a clean report mean my servers are safe?</summary><p>No. It checks how servers are configured, not whether their code is trustworthy. Pinning a version means it cannot change without you noticing.</p></details>
+<footer>Open source under the MIT license · Built by <a href="https://github.com/goutham-valugula">Goutham Valugula (Gautix)</a> · <a href="https://github.com/goutham-valugula/mcp-config-audit">Source on GitHub</a></footer>
+</main>
+</body>
+</html>
