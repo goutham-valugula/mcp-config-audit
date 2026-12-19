@@ -46,16 +46,86 @@ The scanner reads MCP configuration files directly from disk. It never contacts 
 
 For example, it can flag a hardcoded API key or a plain HTTP URL just by reading the text. It never tests the key or opens the URL.
 
-## Quick start
+## How to use
+
+mcp-config-audit is a small command-line program. It is **not** an MCP server, so you don't add it to Claude, Cursor or VS Code. You run it in a terminal, it reads your MCP config files (the JSON files that list which servers your AI app starts), and it prints a report. It never starts, calls or connects to any MCP server, and nothing leaves your computer.
+
+### 1. Check you have Python 3.11 or newer
+
+| System | Open | Type |
+|---|---|---|
+| Windows | PowerShell | `py --version` |
+| macOS | Terminal | `python3 --version` |
+| Linux | Terminal | `python3 --version` |
+
+No Python? Get it from [python.org](https://www.python.org/downloads/) on Windows or macOS, or your package manager on Linux.
+
+### 2. Download the tool
+
+macOS and Linux:
 
 ```bash
 curl -O https://raw.githubusercontent.com/goutham-valugula/mcp-config-audit/main/mcp_config_audit.py
-
-python3 mcp_config_audit.py            # checks the usual config locations on this machine
-python3 mcp_config_audit.py --scan .   # checks every MCP config inside a project or repo
 ```
 
-One Python file, standard library only. Secrets are **masked** in every report.
+Windows (PowerShell):
+
+```powershell
+curl.exe -O https://raw.githubusercontent.com/goutham-valugula/mcp-config-audit/main/mcp_config_audit.py
+```
+
+This saves one file, `mcp_config_audit.py`, in the folder you're in. Nothing is installed.
+
+### 3. Try it safely on the sample config
+
+The repo has a sample config with **fake** keys, so you can see real findings without touching your own files.
+
+macOS and Linux:
+
+```bash
+curl -O https://raw.githubusercontent.com/goutham-valugula/mcp-config-audit/main/examples/risky-config.json
+python3 mcp_config_audit.py risky-config.json
+```
+
+Windows (PowerShell):
+
+```powershell
+curl.exe -O https://raw.githubusercontent.com/goutham-valugula/mcp-config-audit/main/examples/risky-config.json
+py mcp_config_audit.py risky-config.json
+```
+
+You should see two **high** findings (a pasted GitHub token and a server over plain HTTP) and **medium** ones for packages with no fixed version. Each line has a **Fix** column telling you what to change. The full report is shown under [What you get](#what-you-get).
+
+### 4. Check your own configs
+
+On Windows, type `py` where these say `python3`.
+
+| What you want | Command |
+|---|---|
+| Check the usual places on this computer | `python3 mcp_config_audit.py` |
+| Check one file | `python3 mcp_config_audit.py "path/to/claude_desktop_config.json"` |
+| Check every MCP config in a project or folder | `python3 mcp_config_audit.py --scan path/to/folder` |
+| Check the folder you're in | `python3 mcp_config_audit.py --scan .` |
+| Save the report to a file | `python3 mcp_config_audit.py --scan . > report.md` |
+| Stop a build if anything high is found | `python3 mcp_config_audit.py --scan . --fail-on high` |
+
+Put quotes around a path that has spaces in it.
+
+### Where your MCP configs live
+
+| App | Windows | macOS | Linux |
+|---|---|---|---|
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` | `~/Library/Application Support/Claude/claude_desktop_config.json` | `~/.config/Claude/claude_desktop_config.json` |
+| Claude Code | `%USERPROFILE%\.claude.json`, and `.mcp.json` in a project | `~/.claude.json`, and `.mcp.json` in a project | same as macOS |
+| Cursor | `%USERPROFILE%\.cursor\mcp.json`, and `.cursor\mcp.json` in a project | `~/.cursor/mcp.json`, and `.cursor/mcp.json` in a project | same as macOS |
+| VS Code | `.vscode\mcp.json` in a project, or the `mcp` section of `settings.json` | `.vscode/mcp.json`, or `settings.json` | same as macOS |
+| Windsurf | `%USERPROFILE%\.codeium\windsurf\mcp_config.json` | `~/.codeium/windsurf/mcp_config.json` | same as macOS |
+
+In Claude Desktop, **Settings > Developer > Edit Config** opens the right file for you. Apps sometimes move these files, so if the plain command finds nothing, point it at the file or use `--scan`. `--scan` skips `.git`, `node_modules` and virtual environments.
+
+### Ask your AI assistant to run it
+
+If you use Claude Code or another coding assistant with a terminal, you can ask it in plain words, for example: *"Run `python3 mcp_config_audit.py --scan .` and explain the findings."* It runs the same command you would.
 
 ## What you get
 
@@ -96,20 +166,6 @@ Every finding also carries a one-line fix, such as *"Pin an exact version, e.g. 
 
 Secrets are recognised two ways: by **name** (`TOKEN`, `API_KEY`, `SECRET`, `PASSWORD` …) with a literal value, and by **shape** (GitHub, GitLab, Slack, AWS, Google, Stripe and AI provider keys, private keys, bearer tokens, passwords inside URLs). Safe references like `${GITHUB_TOKEN}`, `${env:API_KEY}`, `${input:token}` and placeholders like `<your-token>` are left alone.
 
-## Config files it understands
-
-Point it at any file or folder. With no arguments it looks in the usual places (apps move these between versions, so `--scan` or an explicit path is the surest):
-
-| App | Files |
-|---|---|
-| Claude Desktop | `claude_desktop_config.json` on macOS, Windows and Linux |
-| Claude Code | `~/.claude.json` (user and per-project servers), a project's `.mcp.json` |
-| Cursor | `~/.cursor/mcp.json`, `.cursor/mcp.json` |
-| VS Code | `.vscode/mcp.json`, and the `mcp.servers` block of `settings.json` (comments allowed) |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
-
-`--scan DIR` finds these file names under a folder and skips `.git`, `node_modules` and virtual environments.
-
 ## Use it in CI
 
 Teams increasingly commit `.mcp.json` and `.vscode/mcp.json` so everyone shares the same tools, which means one pasted key reaches the whole repository. [examples/github-code-scanning.yml](examples/github-code-scanning.yml) scans every push, shows findings in GitHub's **Security** tab using SARIF, and fails the build on anything high.
@@ -124,6 +180,9 @@ Teams increasingly commit `.mcp.json` and `.vscode/mcp.json` so everyone shares 
 
 **Does it run or connect to my MCP servers?**
 No. It only reads config files. Nothing is started, installed or sent anywhere.
+
+**Do I add it to Claude as an MCP server?**
+No. It is a normal command-line program you run yourself, or ask your coding assistant to run.
 
 **Does a clean report mean I'm safe?**
 It means nothing obvious is wrong with *how* your servers are set up. It can't tell whether a server's own code is trustworthy, and it doesn't read tool descriptions for prompt injection. Pinning versions means a server can't change without you noticing, which is the point.
