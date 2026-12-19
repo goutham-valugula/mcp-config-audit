@@ -43,13 +43,15 @@ footer{margin-top:56px;color:var(--muted);font-size:14px;text-align:center}
 <main>
 <div class="hero"><img src="banner.svg" alt="mcp-config-audit: security checker for MCP server configs" width="1200" height="340"></div>
 <h1>Find leaked keys and risky settings in your AI tools&#x27; MCP configs</h1>
-<p class="lead">MCP servers give AI assistants real access to your files, accounts and systems. mcp-config-audit reads the configs that start them and tells you what to fix, before a pasted key or a surprise package update causes trouble.</p>
+<p class="lead">Find hardcoded API keys, unpinned packages and risky server settings in your MCP configuration files. Get clear instructions for fixing each issue.</p>
+<p><strong>100% Local Scanning • Zero Network Calls • Open Source</strong></p>
+<p>Your configuration files never leave your machine. The scanner reads MCP configuration files directly from disk. It never contacts your AI assistants or MCP servers, runs commands from the files, or uploads your data.</p>
 <div class="cta"><a class="btn primary" href="https://github.com/goutham-valugula/mcp-config-audit">View on GitHub</a><a class="btn ghost" href="https://github.com/goutham-valugula/mcp-config-audit#quick-start">Quick start</a></div>
 <h2>Try it in 30 seconds</h2>
 <pre><code>curl -O https://raw.githubusercontent.com/goutham-valugula/mcp-config-audit/main/mcp_config_audit.py
 python3 mcp_config_audit.py            # usual config locations on this machine
 python3 mcp_config_audit.py --scan .   # every MCP config in a project</code></pre>
-<p>One Python file, no dependencies, no account. It never starts a server, never sends anything anywhere, and masks every secret it reports.</p>
+<p>One Python file. No third-party dependencies or account required.</p>
 <h2>Why it matters</h2>
 <p>Setting up an MCP server usually means copying a JSON snippet from a README. That snippet often has an API key pasted straight in, runs whatever package version was published last night, or gives the server your whole disk.</p><p>Teams now commit .mcp.json and .vscode/mcp.json so everyone shares the same tools, so one pasted key can reach a whole repository. A quick check before you commit catches it.</p>
 <h2>What it checks</h2>
