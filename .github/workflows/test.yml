@@ -19,3 +19,7 @@ jobs:
         run: |
           python mcp_config_audit.py examples/risky-config.json --format json > out.json
           python -c "import json; d=json.load(open('out.json')); assert len(d['findings']) >= 4, d"
+      - name: Known-vulnerable servers are flagged
+        run: |
+          python mcp_config_audit.py examples/known-vulnerable.json --advisories tests/fixtures/advisories-index.json --format json > adv.json
+          python -c "import json; d=json.load(open('adv.json')); r=[f['rule'] for f in d['findings']]; assert r.count('known-vulnerable-package') >= 2 and 'malicious-package' in r, r"

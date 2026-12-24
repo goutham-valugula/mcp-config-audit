@@ -10,6 +10,7 @@ and never sends anything anywhere.
     python3 mcp_config_audit.py                  # known config locations on this machine
     python3 mcp_config_audit.py --scan .         # every MCP config in a repo
     python3 mcp_config_audit.py --format sarif --scan . > mcp.sarif   # GitHub code scanning
+    python3 mcp_config_audit.py --advisories index.json   # also flag servers with known vulnerabilities
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import stat
 import sys
 from pathlib import Path
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 SEVERITY = ["info", "low", "medium", "high"]
 CONFIG_NAMES = {"claude_desktop_config.json", "mcp.json", ".mcp.json", "mcp_config.json", "settings.json", ".claude.json"}
 
@@ -144,9 +145,155 @@ def first_package(args, skip_flags_with_value=()):
     return None
 
 
+# ---- Known-vulnerable servers -------------------------------------------------------------------
+# Reads a local copy of an advisory list: the index.json from github.com/goutham-valugula/mcp-advisories,
+# a folder of OSV records, or a single OSV file. Nothing is downloaded: you pass the file.
+
+def _norm(ecosystem: str, name: str) -> tuple[str, str]:
+    eco = ecosystem.lower()
+    if eco == "pypi":
+        return eco, re.sub(r"[-_.]+", "-", name).lower()
+    return eco, name
+
+
+def _osv_to_entry(rec: dict) -> dict | None:
+    if not isinstance(rec, dict) or not isinstance(rec.get("affected"), list):
+        return None
+    mcp = (rec.get("database_specific") or {}).get("mcp") or {}
+    sev = mcp.get("severity") or str((rec.get("database_specific") or {}).get("severity", "")).lower() or "high"
+    issue = mcp.get("issue_type") or ("malicious-package" if str(rec.get("id", "")).startswith("MAL-") else "")
+    return {"id": rec.get("id", "?"), "aliases": rec.get("aliases", []), "summary": rec.get("summary", ""),
+            "severity": sev, "issue_type": issue, "fix": mcp.get("fix", ""),
+            "affected": [{"ecosystem": a.get("package", {}).get("ecosystem", ""), "name": a.get("package", {}).get("name", ""),
+                          "ranges": [r.get("events", []) for r in a.get("ranges", []) if r.get("type") != "GIT"],
+                          "versions": a.get("versions", [])}
+                         for a in rec["affected"] if isinstance(a, dict)]}
+
+
+def load_advisories(path: Path) -> list[dict]:
+    """Load advisories from an mcp-advisories index.json, an OSV record, or a folder of either."""
+    files = sorted(path.rglob("*.json")) if path.is_dir() else [path]
+    if path.is_dir() and (path / "index.json").is_file():
+        files = [path / "index.json"]
+    out = []
+    for f in files:
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("advisories"), list):
+            out += [a for a in data["advisories"] if isinstance(a, dict) and isinstance(a.get("affected"), list)]
+        else:
+            e = _osv_to_entry(data)
+            if e:
+                out.append(e)
+    return out
+
+
+def _vkey(v: str):
+    """Sort key for npm semver and PyPI-style versions. Good enough for advisory ranges, not a full spec."""
+    v = str(v).strip().lstrip("vV").split("+", 1)[0]
+    main, _, pre = v.partition("-")
+    m = re.match(r"^(\d+(?:\.\d+)*)(?:(a|b|rc|alpha|beta|dev|pre)\.?(\d*))?", main)
+    if not m:
+        return ((0,), 0, ())
+    nums = tuple(int(x) for x in m.group(1).split("."))
+    nums = nums + (0,) * (4 - len(nums)) if len(nums) < 4 else nums
+    tag = pre or (m.group(2) or "")
+    if not tag:
+        return (nums, 1, ())
+    parts = tuple((0, int(x)) if x.isdigit() else (1, x) for x in re.split(r"[.\-]", tag + (m.group(3) or "")) if x)
+    return (nums, 0, parts)
+
+
+def version_affected(version: str, entry_aff: dict) -> bool:
+    if version in [str(x) for x in entry_aff.get("versions", [])]:
+        return True
+    k = _vkey(version)
+    for events in entry_aff.get("ranges", []):
+        lo, hi, hi_incl = None, None, False
+        for e in events:
+            if "introduced" in e:
+                lo = e["introduced"]
+            elif "fixed" in e:
+                hi = e["fixed"]
+            elif "last_affected" in e:
+                hi, hi_incl = e["last_affected"], True
+        if lo is None:
+            continue
+        if lo != "0" and k < _vkey(lo):
+            continue
+        if hi is None or k < _vkey(hi) or (hi_incl and k == _vkey(hi)):
+            return True
+    return False
+
+
+def open_ended(entry_aff: dict) -> bool:
+    """True if some range has no fixed or last_affected event: no safe version exists."""
+    return any(not any("fixed" in e or "last_affected" in e for e in events) for events in entry_aff.get("ranges", []))
+
+
+def launched_package(base: str, args: list[str]):
+    """(ecosystem, name, version or None, spec) for npx/uvx-style launches, else None."""
+    if base in ("npx", "bunx", "pnpx") or (base in ("pnpm", "yarn") and args[:1] in (["dlx"], ["exec"])):
+        spec = first_package(args[1:] if base in ("pnpm", "yarn") else args, ("-p", "--package"))
+        if not spec:
+            return None
+        body = spec[1:] if spec.startswith("@") else spec
+        name, ver = (spec, None)
+        if "@" in body:
+            name, ver = spec.rsplit("@", 1)
+        exact = ver if ver and re.match(r"^\d+(\.\d+)*([-+][0-9A-Za-z.-]+)?$", ver) else None
+        return "npm", name, exact, spec
+    if base in ("uvx", "pipx") or (base == "uv" and args[:2] == ["tool", "run"]):
+        rest = args[2:] if base == "uv" else (args[1:] if base == "pipx" and args[:1] == ["run"] else args)
+        frm = next((rest[i + 1] for i, x in enumerate(rest[:-1]) if x == "--from"), None)
+        spec = frm or first_package(rest, ("--from", "--with", "--python", "-p"))
+        if not spec or spec.startswith(("git+", "http", "/", ".")):
+            return None
+        m = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*(==\s*([0-9][^,;\s]*))?", spec)
+        if not m:
+            return None
+        return "PyPI", m.group(1), m.group(3), spec
+    return None
+
+
+def check_advisories(a: "Audit", file, name, base, args, advisories):
+    pkg = launched_package(base, args)
+    if not pkg or not advisories:
+        return
+    eco, pname, version, spec = pkg
+    key = _norm(eco, pname)
+    history = []  # advisories an unpinned launch may still hit through an older cached copy
+    for adv in advisories:
+        affs = [x for x in adv.get("affected", []) if _norm(x.get("ecosystem", ""), x.get("name", "")) == key]
+        if not affs:
+            continue
+        cves = [x for x in adv.get("aliases", []) if x.startswith("CVE-")] or adv.get("aliases", [])[:1]
+        ids = adv["id"] + (f" ({', '.join(cves)})" if cves else "")
+        what = adv.get("summary") or "known vulnerability"
+        fix = adv.get("fix") or "Upgrade to a fixed version, or remove the server"
+        malicious = adv.get("issue_type") == "malicious-package"
+        rule = "malicious-package" if malicious else "known-vulnerable-package"
+        if version:
+            if any(version_affected(version, x) for x in affs):
+                sev = "high" if malicious or adv.get("severity") in ("critical", "high") else "medium"
+                a.add(sev, file, name, rule, f"'{pname}@{version}' is affected by {ids}: {what}", fix)
+        elif any(open_ended(x) for x in affs):
+            a.add("high", file, name, rule,
+                  f"'{spec}' runs the latest release, which is affected by {ids} with no fixed release: {what}", fix)
+        else:
+            history.append((ids, fix))
+    if history:
+        a.add("low", file, name, "vulnerable-history",
+              f"'{spec}' has no fixed version, and older releases are affected by {', '.join(i for i, _ in history)}; "
+              "a cached older copy may still run",
+              "Pin a version that includes the fix. " + history[0][1])
+
 class Audit:
-    def __init__(self):
+    def __init__(self, advisories=None):
         self.findings, self.files, self.servers = [], [], 0
+        self.advisories = advisories or []
 
     def add(self, sev, file, server, rule, msg, fix):
         self.findings.append({"severity": sev, "file": str(file), "server": server, "rule": rule,
@@ -211,6 +358,7 @@ def check_server(a: Audit, file, name, srv, file_has_world_read=False):
         if spec and not spec.startswith(("git+", "http", "/", ".")) and pkg_unpinned(spec, "=="):
             a.add("medium", file, name, "unpinned-package", f"{base} runs '{spec}' without a fixed version",
                   f"Pin it, e.g. {spec}==1.2.3 (or --from {spec}==1.2.3)")
+    check_advisories(a, file, name, base, args, a.advisories)
     if base in ("docker", "podman") and "run" in args:
         joined = " ".join(args)
         if "--privileged" in args:
@@ -328,7 +476,9 @@ def to_markdown(a: Audit):
     order = {s: i for i, s in enumerate(reversed(SEVERITY))}
     f = sorted(a.findings, key=lambda x: (order[x["severity"]], x["file"], x["server"]))
     counts = ", ".join(f"{sum(x['severity'] == s for x in f)} {s}" for s in reversed(SEVERITY))
-    out = ["# MCP config audit", "", f"{a.servers} server(s) in {len(a.files)} file(s). **Findings:** {counts}", ""]
+    checked = f" Checked against {len(a.advisories)} known advisories." if a.advisories else ""
+    out = ["# MCP config audit", "",
+           f"{a.servers} server(s) in {len(a.files)} file(s). **Findings:** {counts}.{checked}", ""]
     if not a.files:
         out.append("No MCP config files found. Pass file paths or use --scan DIR.")
     elif f:
@@ -365,6 +515,9 @@ def main(argv=None):
     ap.add_argument("paths", nargs="*", help="config files to audit (default: known locations on this machine)")
     ap.add_argument("--scan", action="append", default=[], metavar="DIR", help="find MCP configs under DIR (repeatable)")
     ap.add_argument("--format", choices=["markdown", "json", "sarif"], default="markdown")
+    ap.add_argument("--advisories", metavar="PATH",
+                    help="flag servers with known vulnerabilities, using a local advisory list: index.json from "
+                         "mcp-advisories, an OSV record, or a folder of them")
     ap.add_argument("--fail-on", choices=SEVERITY, help="exit 1 if any finding is at or above this severity")
     ap.add_argument("--version", action="version", version=__version__)
     args = ap.parse_args(argv)
@@ -373,11 +526,20 @@ def main(argv=None):
         files += list(scan_dir(Path(d)))
     if not files:
         files = [p for p in default_locations() if p.is_file()]
-    a = Audit()
+    advisories = []
+    if args.advisories:
+        apath = Path(args.advisories)
+        if not apath.exists():
+            ap.error(f"--advisories: {apath} not found")
+        advisories = load_advisories(apath)
+        if not advisories:
+            ap.error(f"--advisories: no advisories found in {apath}")
+    a = Audit(advisories)
     for p in dict.fromkeys(files):
         audit_file(a, p)
     if args.format == "json":
-        print(json.dumps({"version": __version__, "files": a.files, "servers": a.servers, "findings": a.findings}, indent=2))
+        print(json.dumps({"version": __version__, "files": a.files, "servers": a.servers, "advisories": len(advisories),
+                          "findings": a.findings}, indent=2))
     elif args.format == "sarif":
         print(json.dumps(to_sarif(a), indent=2))
     else:

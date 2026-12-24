@@ -22,6 +22,7 @@
   <a href="https://goutham-valugula.github.io/mcp-config-audit/"><strong>Website</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-it-finds">What it finds</a> ·
+  <a href="#check-for-servers-with-known-vulnerabilities">Known vulnerabilities</a> ·
   <a href="#use-it-in-ci">Use it in CI</a> ·
   <a href="#faq">FAQ</a>
 </p>
@@ -163,8 +164,26 @@ Every finding also carries a one-line fix, such as *"Pin an exact version, e.g. 
 | `docker-host-network` | 🟠 medium | `--network host` |
 | `file-permissions` | 🟠 medium | A config holding a secret is readable by other users |
 | `remote-server` | 🔵 info | A reminder of which third parties see your assistant's requests |
+| `known-vulnerable-package` | 🔴 high · 🟠 medium | The pinned version has a published vulnerability (needs `--advisories`) |
+| `malicious-package` | 🔴 high | The package is known to be malicious (needs `--advisories`) |
+| `vulnerable-history` | 🟢 low | No version is pinned, and older releases have known vulnerabilities (needs `--advisories`) |
 
 Secrets are recognised two ways: by **name** (`TOKEN`, `API_KEY`, `SECRET`, `PASSWORD` …) with a literal value, and by **shape** (GitHub, GitLab, Slack, AWS, Google, Stripe and AI provider keys, private keys, bearer tokens, passwords inside URLs). Safe references like `${GITHUB_TOKEN}`, `${env:API_KEY}`, `${input:token}` and placeholders like `<your-token>` are left alone.
+
+## Check for servers with known vulnerabilities
+
+Some MCP servers have published security advisories: [mcp-remote](https://github.com/goutham-valugula/mcp-advisories/blob/main/advisories/npm/mcp-remote/MCPA-2025-0001.json) before 0.1.16 can be made to run commands by a malicious server, and `postmark-mcp` turned malicious in 1.0.16. Point the scanner at a local copy of the [mcp-advisories](https://github.com/goutham-valugula/mcp-advisories) list and it flags any server in your configs that matches:
+
+```bash
+curl -O https://raw.githubusercontent.com/goutham-valugula/mcp-advisories/main/index.json
+python3 mcp_config_audit.py --advisories index.json
+```
+
+- A **pinned** version inside an affected range is flagged high (medium for medium advisories), with the fixed version to move to.
+- A **malicious** package, or one with no fixed release, is flagged high even when no version is pinned.
+- An **unpinned** package whose older releases are affected gets a low note, because a cached older copy may still run.
+
+`--advisories` also accepts a folder of [OSV](https://ossf.github.io/osv-schema/) records or a single OSV file, so other OSV advisory lists work too. The scanner only reads the file you give it. It still never connects anywhere, so download a fresh copy now and then.
 
 ## Use it in CI
 
@@ -174,6 +193,7 @@ Teams increasingly commit `.mcp.json` and `.vscode/mcp.json` so everyone shares 
 --format markdown|json|sarif
 --fail-on high|medium|low|info     exit 1 if any finding is at or above this severity
 --scan DIR                         repeatable
+--advisories PATH                  flag known-vulnerable servers using a local index.json or OSV files
 ```
 
 ## FAQ
